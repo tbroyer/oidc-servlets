@@ -1,6 +1,6 @@
 services:
   keycloak:
-    image: "quay.io/keycloak/keycloak:26.8"
+    image: "quay.io/keycloak/keycloak:26.8.2"
     # reuse-connections=false is for functional tests, where the application server is restarted between each test
     # using a connection pool and trying to reuse connections leads to errors for backchannel logout requests
     command: ["start-dev", "--spi-connections-http-client-default-reuse-connections=false"]
@@ -15,7 +15,7 @@ services:
       - "host.docker.internal:host-gateway"
 
   keycloak-config:
-    image: "quay.io/adorsys/keycloak-config-cli:latest-26"
+    image: "quay.io/adorsys/keycloak-config-cli:6.6.0-26.8.1"
     environment:
       - "KEYCLOAK_URL=http://keycloak:8080"
       - "KEYCLOAK_USER=kcadmin"
