@@ -53,7 +53,11 @@ import org.eclipse.jetty.ee10.servlet.DefaultServlet;
 import org.eclipse.jetty.ee10.servlet.ServletContainerInitializerHolder;
 import org.eclipse.jetty.ee10.servlet.ServletContextHandler;
 import org.eclipse.jetty.ee10.servlet.ServletHolder;
+import org.eclipse.jetty.server.ForwardedRequestCustomizer;
+import org.eclipse.jetty.server.HttpConfiguration;
+import org.eclipse.jetty.server.HttpConnectionFactory;
 import org.eclipse.jetty.server.Server;
+import org.eclipse.jetty.server.ServerConnector;
 
 public class Main {
 
@@ -72,7 +76,13 @@ public class Main {
     var dpopSupport = DPoPSupport.perSession(new ECKeyGenerator(Curve.P_256), JWSAlgorithm.ES256);
     // No need for a DPoPNonceStore: Keycloak won't use DPoP nonces
 
-    var server = new Server(Integer.getInteger("example.port", 8000));
+    var server = new Server();
+
+    var httpConfig = new HttpConfiguration();
+    httpConfig.addCustomizer(new ForwardedRequestCustomizer());
+    var connector = new ServerConnector(server, new HttpConnectionFactory(httpConfig));
+    connector.setPort(Integer.getInteger("example.port", 8000));
+    server.addConnector(connector);
 
     var contextHandler = new ServletContextHandler(ServletContextHandler.SESSIONS);
     contextHandler.setBaseResourceAsString(args[0]);
