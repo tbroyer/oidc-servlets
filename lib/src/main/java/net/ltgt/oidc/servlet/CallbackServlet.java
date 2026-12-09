@@ -556,6 +556,15 @@ public class CallbackServlet extends HttpServlet {
         return;
       }
     }
+    if (!idTokenClaims.getSubject().equals(userInfo.getSubject())) {
+      revokeTokens(successResponse);
+      sendError(
+          resp,
+          HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+          "UserInfo subject doesn't match ID Token",
+          null);
+      return;
+    }
     req.changeSessionId();
     var sessionInfo =
         new SessionInfo(successResponse.getOIDCTokens().getIDToken(), idTokenClaims, userInfo);
