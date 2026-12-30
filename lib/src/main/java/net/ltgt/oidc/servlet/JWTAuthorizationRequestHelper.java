@@ -15,6 +15,7 @@
  */
 package net.ltgt.oidc.servlet;
 
+import static com.nimbusds.openid.connect.sdk.OIDCScopeValue.OPENID;
 import static java.util.Objects.requireNonNull;
 
 import com.google.errorprone.annotations.ForOverride;
@@ -26,7 +27,9 @@ import com.nimbusds.jose.crypto.factories.DefaultJWSSignerFactory;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jwt.JWT;
 import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.PlainJWT;
 import com.nimbusds.jwt.SignedJWT;
+import com.nimbusds.oauth2.sdk.Scope;
 import com.nimbusds.openid.connect.sdk.AuthenticationRequest;
 import java.net.URI;
 import java.security.Provider;
@@ -53,10 +56,32 @@ import org.jspecify.annotations.Nullable;
  *     });
  * }
  *
+ * @see #UNSECURED to use unsecured (unsigned, unencrypted) JWT, as permitted by OpenID Connect
  * @see <a href="https://datatracker.ietf.org/doc/html/rfc9101">The OAuth 2.0 Authorization
  *     Framework: JWT-Secured Authorization Request (JAR)</a>
  */
 public abstract class JWTAuthorizationRequestHelper {
+
+  /**
+   * A special {@link JWTAuthorizationRequestHelper} instance to support unsecured JWT request
+   * objects, as allowed by OpenID Connect (but not by RFC 9101).
+   *
+   * @see <a href="https://openid.net/specs/openid-connect-core-1_0.html#JWTRequests">OpenID Connect
+   *     Core: Passing Request Parameters as JWTs</a>
+   */
+  public static final JWTAuthorizationRequestHelper UNSECURED =
+      new JWTAuthorizationRequestHelper() {
+        @Override
+        JWT createRequestObject(JWTClaimsSet claimsSet) throws JOSEException {
+          return new PlainJWT(claimsSet);
+        }
+
+        @Override
+        protected SignedJWT sign(JWTClaimsSet claimsSet) throws JOSEException {
+          throw new UnsupportedOperationException();
+        }
+      };
+
   public static final JOSEObjectType TYPE = new JOSEObjectType("oauth-authz-req+jwt");
 
   /**
@@ -95,7 +120,7 @@ public abstract class JWTAuthorizationRequestHelper {
     try {
       sendRedirect.accept(
           new AuthenticationRequest.Builder(
-                  maybeEncrypt(sign(authenticationRequest.toJWTClaimsSet())),
+                  createRequestObject(authenticationRequest.toJWTClaimsSet()),
                   authenticationRequest.getClientID())
               .endpointURI(authenticationRequest.getEndpointURI())
               // OpenID Connect requires the scope and response type
@@ -106,6 +131,17 @@ public abstract class JWTAuthorizationRequestHelper {
     } catch (JOSEException e) {
       throw new RuntimeException(e);
     }
+  }
+
+  /**
+   * Only there to allow the {@link #UNSECURED} implementation.
+   *
+   * <p>This is a bit of a wart as {@code UNSECURED} was retrofitted to support the OpenID-specific
+   * case of unsigned JARs.
+   */
+  @ForOverride
+  JWT createRequestObject(JWTClaimsSet claimsSet) throws JOSEException {
+    return maybeEncrypt(sign(claimsSet));
   }
 
   /** Signs the given JWT claims set to create the request's JWT. */
