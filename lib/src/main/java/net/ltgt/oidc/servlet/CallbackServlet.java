@@ -520,6 +520,15 @@ public class CallbackServlet extends HttpServlet {
       sendError(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Error validating ID Token", t);
       return;
     }
+    if (!validateIDTokenAudience(idTokenClaims)) {
+      revokeTokens(successResponse);
+      sendError(
+          resp,
+          HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+          "ID Token audience contains untrusted values",
+          null);
+      return;
+    }
 
     var userInfoRequest =
         new UserInfoRequest(
@@ -697,6 +706,11 @@ public class CallbackServlet extends HttpServlet {
         log("Error revoking the access token after an error", e);
       }
     }.revokeAsync(response.getTokens().getAccessToken());
+  }
+
+  @ForOverride
+  protected boolean validateIDTokenAudience(IDTokenClaimsSet idTokenClaims) {
+    return idTokenClaims.getAudience().size() == 1;
   }
 
   @ForOverride
