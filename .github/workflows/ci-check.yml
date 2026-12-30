@@ -35,6 +35,14 @@ jobs:
           ./gradlew functionalTest
           docker compose down -v
 
+      - name: "Run ./gradlew conformanceTest"
+        run: |
+          ./conformance/generate-selfsigned.sh
+          docker compose -f conformance/compose.yaml pull --quiet
+          docker compose -f conformance/compose.yaml up -d
+          ./gradlew conformanceTest
+          docker compose -f conformance/compose.yaml down -v
+
       - uses: "actions/upload-artifact@v7.0.2"
         if: "always()"
         with:
@@ -42,3 +50,4 @@ jobs:
           path: |
             **/build/reports/
             **/build/test-results/
+            **/conformance/reports/

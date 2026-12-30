@@ -1,0 +1,82 @@
+# Adapted from https://gitlab.com/openid/conformance-suite/-/blob/master/docker-compose-prebuilt.yml
+#  - Pinned the images to releases
+#  - Changed bind-mount to a volume for MongoDB data
+#  - Exposed the conformance suite server without nginx (allows using other reverse proxies if needed)
+#  - Bind-mount certificates into nginx, so they can also be added to the Java truststore
+#  - Configure host-gateway host to reach host (for backchannel logout endpoint)
+services:
+  mongodb:
+    image: mongo:6.0.13
+    volumes:
+     - mongo-data:/data/db
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "500k"
+        max-file: "5"
+  nginx:
+    image: registry.gitlab.com/openid/conformance-suite/nginx:release-v5.3.6
+    ports:
+     - "8443:8443"
+     - "8444:8444"
+    networks:
+      default:
+        aliases:
+         # lets the suite's own outbound requests to its public hostname reach nginx
+         # (in-container DNS otherwise resolves localhost.emobix.co.uk to 127.0.0.1)
+         - localhost.emobix.co.uk
+    volumes:
+      - type: bind
+        source: "./selfsigned.crt"
+        target: "/etc/ssl/certs/nginx-selfsigned.crt"
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "./selfsigned.key"
+        target: "/etc/ssl/private/nginx-selfsigned.key"
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      - server
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "500k"
+        max-file: "5"
+  server:
+    image: registry.gitlab.com/openid/conformance-suite:release-v5.3.6
+    ports:
+      - "8080:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      BASE_URL: ${BASE_URL:-https://conformance.localhost:8443}
+      # mtls endpoints use the same hostname as devenv and the dev profile
+      BASE_MTLS_URL: ${BASE_MTLS_URL:-https://conformance.localhost:8444}
+      MONGODB_HOST: mongodb
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      OIDC_GOOGLE_CLIENTID: ${OIDC_GOOGLE_CLIENTID:-google-client}
+      OIDC_GOOGLE_SECRET: ${OIDC_GOOGLE_SECRET:-google-secret}
+      OIDC_GITLAB_CLIENTID: ${OIDC_GITLAB_CLIENTID:-gitlab-client}
+      OIDC_GITLAB_SECRET: ${OIDC_GITLAB_SECRET:-gitlab-secret}
+    depends_on:
+     - mongodb
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "500k"
+        max-file: "5"
+
+  # let the suite's own outbound requests to https://localhost:8443 reach nginx
+  redirector:
+    image: alpine/socat:1.8.1.3
+    network_mode: "service:server"
+    command: TCP-LISTEN:8443,fork,reuseaddr,bind=127.0.0.1 TCP:nginx:8443
+    depends_on:
+      - server
+      - nginx
+
+volumes:
+  mongo-data:

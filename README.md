@@ -30,6 +30,8 @@ The primary goal is to implement the [authorization code flow](https://openid.ne
 Hooks allow customizing the authentication request for, e.g., using the [form post response mode](https://openid.net/specs/oauth-v2-form-post-response-mode-1_0.html), pushed authorization requests ([PAR](https://datatracker.ietf.org/doc/html/rfc9126)), and/or JWT-secured authorization requests ([JAR](https://datatracker.ietf.org/doc/html/rfc9101)).
 It's also possible to authenticate the client using a client secret within the form post body, or through [mTLS](https://datatracker.ietf.org/doc/html/rfc8705) or [JWT](https://datatracker.ietf.org/doc/html/rfc7523).
 
+The library is [automatically tested](./CONFORMANCE.md) against the OpenID Conformance Suite.
+
 ## Example application
 
 First, start a [Keycloak](https://www.keycloak.org) server with an example configuration with Docker Compose:

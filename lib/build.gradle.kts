@@ -54,6 +54,49 @@ testing {
                 }
             }
         }
+        register<JvmTestSuite>("conformanceTest") {
+            dependencies {
+                implementation(project())
+                implementation(libs.bouncycastle.pkix)
+                implementation(platform(libs.jetty.bom))
+                implementation(platform(libs.jetty.ee10.bom))
+                implementation(libs.jetty.servlet)
+                implementation(libs.okhttp)
+                implementation(libs.retrofit)
+                implementation(libs.retrofit.moshi)
+                implementation(libs.moshi)
+                runtimeOnly(libs.jetty.slf4jImpl)
+                implementation(libs.selenium)
+                implementation(libs.truth)
+            }
+            targets.configureEach {
+                testTask {
+                    systemProperty(
+                        "javax.net.ssl.trustStore",
+                        isolated.rootProject.projectDirectory
+                            .file("conformance/truststore.p12")
+                            .asFile.path,
+                    )
+                    systemProperty("javax.net.ssl.trustStorePassword", "changeit")
+                    systemProperty("javax.net.ssl.trustStoreType", "pkcs12")
+
+                    systemProperty(
+                        "conformance.baseUrl",
+                        providers.gradleProperty("conformance.baseUrl").getOrElse("https://conformance.localhost:8443/"),
+                    )
+                    systemProperty(
+                        "conformance.mtlsBaseUrl",
+                        providers.gradleProperty("conformance.mtlsBaseUrl").getOrElse("https://conformance.localhost:8444/"),
+                    )
+                    providers.gradleProperty("conformance.apiToken").orNull?.also {
+                        systemProperty("conformance.apiToken", it)
+                    }
+                    providers.gradleProperty("conformance.testPlan").orNull?.also {
+                        systemProperty("conformance.testPlan", it)
+                    }
+                }
+            }
+        }
     }
 }
 
