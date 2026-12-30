@@ -171,7 +171,7 @@ public class CallbackServlet extends HttpServlet {
     this(
         configuration,
         userPrincipalFactory,
-        new RevokingOAuthTokensHandler(configuration),
+        new RevokingOAuthTokensHandler(configuration, httpRequestSender),
         httpRequestSender);
   }
 
@@ -268,7 +268,7 @@ public class CallbackServlet extends HttpServlet {
     this(
         configuration,
         userPrincipalFactory,
-        new RevokingOAuthTokensHandler(configuration),
+        new RevokingOAuthTokensHandler(configuration, httpRequestSender),
         httpRequestSender,
         dpopSupport,
         dpopNonceStore);
