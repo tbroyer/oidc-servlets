@@ -98,6 +98,9 @@ public abstract class JWTAuthorizationRequestHelper {
                   maybeEncrypt(sign(authenticationRequest.toJWTClaimsSet())),
                   authenticationRequest.getClientID())
               .endpointURI(authenticationRequest.getEndpointURI())
+              // OpenID Connect requires the scope and response type
+              .scope(new Scope(OPENID))
+              .responseType(authenticationRequest.getResponseType())
               .build()
               .toURI());
     } catch (JOSEException e) {
