@@ -90,6 +90,9 @@ public class RevokingOAuthTokensHandler implements OAuthTokensHandler {
   }
 
   void revokeAsync(Token token) {
+    if (configuration.getProviderMetadata().getRevocationEndpointURI() == null) {
+      return; // no-op
+    }
     executor.execute(() -> {
       try {
         revoke(token);
