@@ -444,6 +444,16 @@ public class CallbackServlet extends HttpServlet {
           null);
       return;
     }
+    if (response.getIssuer() == null) {
+      // If server says it supports 'iss', it must provide it
+      if (configuration.getProviderMetadata().supportsAuthorizationResponseIssuerParam()) {
+        sendRedirectToError(req, resp, ERROR_PARSING_PARAMETERS, "Error parsing parameters", null);
+        return;
+      }
+    } else if (!response.getIssuer().equals(configuration.getProviderMetadata().getIssuer())) {
+      sendRedirectToError(req, resp, ERROR_PARSING_PARAMETERS, "Error parsing parameters", null);
+      return;
+    }
     var session = req.getSession(false);
     var code = response.toSuccessResponse().getAuthorizationCode();
     if (code == null) {
