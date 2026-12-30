@@ -31,6 +31,7 @@ import com.nimbusds.oauth2.sdk.Request;
 import com.nimbusds.oauth2.sdk.Response;
 import com.nimbusds.oauth2.sdk.TokenRequest;
 import com.nimbusds.oauth2.sdk.TokenResponse;
+import com.nimbusds.oauth2.sdk.auth.TLSClientAuthentication;
 import com.nimbusds.oauth2.sdk.http.HTTPRequest;
 import com.nimbusds.oauth2.sdk.http.HTTPRequestSender;
 import com.nimbusds.oauth2.sdk.http.HTTPResponse;
@@ -60,6 +61,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import javax.net.ssl.SSLSocketFactory;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -525,7 +527,14 @@ public class CallbackServlet extends HttpServlet {
             successResponse.getOIDCTokens().getAccessToken());
     UserInfoResponse userInfoResponse;
     try {
-      userInfoResponse = send(session, userInfoRequest);
+      userInfoResponse =
+          send(
+              session,
+              userInfoRequest,
+              tokenRequest.getClientAuthentication()
+                      instanceof TLSClientAuthentication tlsClientAuthentication
+                  ? tlsClientAuthentication.getSSLSocketFactory()
+                  : null);
     } catch (Throwable t) {
       revokeTokens(successResponse);
       sendError(
@@ -600,17 +609,22 @@ public class CallbackServlet extends HttpServlet {
         tokenRequest,
         null,
         OIDCTokenResponseParser::parse,
-        TokenResponse::toErrorResponse);
+        TokenResponse::toErrorResponse,
+        null);
   }
 
-  private UserInfoResponse send(HttpSession session, UserInfoRequest userInfoRequest)
+  private UserInfoResponse send(
+      HttpSession session,
+      UserInfoRequest userInfoRequest,
+      @Nullable SSLSocketFactory sslSocketFactory)
       throws IOException, JOSEException, ParseException {
     return send(
         session,
         userInfoRequest,
         userInfoRequest.getAccessToken(),
         UserInfoResponse::parse,
-        UserInfoResponse::toErrorResponse);
+        UserInfoResponse::toErrorResponse,
+        sslSocketFactory);
   }
 
   @FunctionalInterface
@@ -623,9 +637,13 @@ public class CallbackServlet extends HttpServlet {
       Request request,
       @Nullable AccessToken accessToken,
       ResponseParser<R> responseParser,
-      Function<R, ErrorResponse> toErrorResponse)
+      Function<R, ErrorResponse> toErrorResponse,
+      @Nullable SSLSocketFactory sslSocketFactory)
       throws IOException, JOSEException, ParseException {
     var httpRequest = request.toHTTPRequest();
+    if (sslSocketFactory != null) {
+      httpRequest.setSSLSocketFactory(sslSocketFactory);
+    }
     // If there's no point in using DPoP if there's no session
     // Absence of a session only happens to exchange an auth code in a browser swapping attack,
     // where the request is expected to fail anyway.
