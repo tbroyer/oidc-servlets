@@ -682,6 +682,13 @@ public class CallbackServlet extends HttpServlet {
       httpRequest.setDPoP(
           proofFactory.createDPoPJWT(
               httpRequest.getMethod().toString(), httpRequest.getURI(), accessToken, nonce));
+      // Client authentication might need to be "refreshed" (e.g. to avoid reusing JWTs)
+      if (accessToken == null) {
+        configuration
+            .getClientAuthenticationSupplier()
+            .getClientAuthentication()
+            .applyTo(httpRequest);
+      }
       // fall-through to repeat the httpRequest with the new DPoP including the nonce
     }
     return responseParser.parse(send(httpRequest));
